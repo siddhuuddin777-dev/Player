@@ -10,15 +10,21 @@ plugins {
 android {
     namespace = "dev.anilbeesetti.nextplayer"
 
+    val abiFilter = providers.gradleProperty("abiFilter").orNull
     compileSdk = libs.versions.android.compileSdk.get().toInt()
     defaultConfig {
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         applicationId = "dev.anilbeesetti.nextplayer"
-        versionCode = 81
-        versionName = "0.23.0-nightly.2"
+        versionCode = 82
+        versionName = "0.23.0-nightly.3"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"
+        if (abiFilter != null) {
+            ndk {
+                abiFilters += abiFilter
+            }
+        }
     }
 
     buildFeatures {
@@ -75,27 +81,27 @@ android {
                 it.lowercase().contains("bundle")
             }
 
-            isEnable = !isBuildingBundle
+            isEnable = !isBuildingBundle && abiFilter == null
             reset()
-            val abiFilter = providers.gradleProperty("abiFilter").orNull
-            if (abiFilter != null) {
-                include(abiFilter)
-                isUniversalApk = false
-            } else {
-                include(
-                    "armeabi-v7a",
-                    "arm64-v8a",
-                    "x86",
-                    "x86_64",
-                )
-                isUniversalApk = true
-            }
+            include(
+                "armeabi-v7a",
+                "arm64-v8a",
+                "x86",
+                "x86_64",
+            )
+            isUniversalApk = true
         }
     }
 
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes.add("/META-INF/{AL2.0,LGPL2.1}")
+            excludes.add("/META-INF/DEPENDENCIES")
+            excludes.add("/META-INF/LICENSE.md")
+            excludes.add("/META-INF/NOTICE.md")
             // Picnic signature data from Bouncy Castle; SSH never negotiates Picnic.
             excludes.add("/org/bouncycastle/pqc/legacy/picnic/**")
         }
@@ -158,6 +164,8 @@ dependencies {
     implementation(libs.accompanist.permissions)
 
     implementation(libs.github.anilbeesetti.nextlib.mediainfo)
+    implementation(libs.youtubedl.android.library)
+    implementation(libs.youtubedl.android.ffmpeg)
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)

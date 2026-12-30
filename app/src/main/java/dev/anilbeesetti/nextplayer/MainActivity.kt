@@ -3,8 +3,10 @@ package dev.anilbeesetti.nextplayer
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.core.animateDpAsState
@@ -43,10 +45,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
@@ -90,6 +94,7 @@ import dev.anilbeesetti.nextplayer.core.ui.components.LocalTopLevelFabSetter
 import dev.anilbeesetti.nextplayer.core.ui.components.TopLevelFabState
 import dev.anilbeesetti.nextplayer.core.ui.components.thenIf
 import dev.anilbeesetti.nextplayer.core.ui.theme.NextPlayerTheme
+import dev.anilbeesetti.nextplayer.downloader.DownloaderSheet
 import dev.anilbeesetti.nextplayer.feature.player.PlaybackOverlay
 import dev.anilbeesetti.nextplayer.feature.player.PlayerActivity
 import dev.anilbeesetti.nextplayer.feature.player.service.ACTION_EXPAND_PLAYBACK
@@ -214,10 +219,12 @@ class MainActivity : FragmentActivity() {
                     )
                     val moreStack = navState.backStacks.getValue(TopLevelDestination.MORE.route)
 
+                    var showDownloaderSheet by rememberSaveable { mutableStateOf(value = false) }
                     val provider = entryProvider {
                         mediaNavGraph(
                             context = this@MainActivity,
                             backStack = mediaStack,
+                            onDownloadClick = { showDownloaderSheet = true },
                         )
                         playlistNavGraph(
                             context = this@MainActivity,
@@ -237,78 +244,90 @@ class MainActivity : FragmentActivity() {
                     val topLevelFabStates =
                         remember { mutableStateMapOf<String, TopLevelFabState>() }
                     var showTopLevelBottomBar by remember { mutableStateOf(value = true) }
-                    NavigationLayout(
-                        state = navState,
-                        fabStates = topLevelFabStates,
-                        showBottomBar = showTopLevelBottomBar,
-                        expansionRequest = playbackExpansionRequest,
-                        playerPreferences = playerPreferences,
-                    ) { layoutPaddingValues ->
-                        val railPadding = layoutPaddingValues.calculateStartPadding(
-                            LocalLayoutDirection.current,
-                        )
-                        val currentRailPadding = rememberUpdatedState(railPadding)
-                        val navigationInsetsDecorator = remember(navState) {
-                            NavEntryDecorator<NavKey> { entry ->
-                                val topLevel = navState.topLevelContentKeys.contains(
-                                    entry.contentKey,
-                                )
-                                // Reserve space per entry without resizing the animated display.
-                                Box(
-                                    navState.navigationTransitionModifier(entry).thenIf(
-                                        topLevel,
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        NavigationLayout(
+                            modifier = Modifier.thenIf(
+                                condition = showDownloaderSheet &&
+                                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+                            ) {
+                                blur(radius = 18.dp)
+                            },
+                            state = navState,
+                            fabStates = topLevelFabStates,
+                            showBottomBar = showTopLevelBottomBar,
+                            expansionRequest = playbackExpansionRequest,
+                            playerPreferences = playerPreferences,
+                        ) { layoutPaddingValues ->
+                            val railPadding = layoutPaddingValues.calculateStartPadding(
+                                LocalLayoutDirection.current,
+                            )
+                            val currentRailPadding = rememberUpdatedState(railPadding)
+                            val navigationInsetsDecorator = remember(navState) {
+                                NavEntryDecorator<NavKey> { entry ->
+                                    val topLevel = navState.topLevelContentKeys.contains(
+                                        entry.contentKey,
+                                    )
+                                    // Reserve space per entry without resizing the animated display.
+                                    Box(
+                                        navState.navigationTransitionModifier(entry).thenIf(
+                                            topLevel,
+                                        ) {
+                                            padding(start = currentRailPadding.value)
+                                                .consumeWindowInsets(
+                                                    WindowInsets.displayCutout.only(
+                                                        WindowInsetsSides.Start,
+                                                    ),
+                                                )
+                                        },
                                     ) {
-                                        padding(start = currentRailPadding.value)
-                                            .consumeWindowInsets(
-                                                WindowInsets.displayCutout.only(
-                                                    WindowInsetsSides.Start,
-                                                ),
-                                            )
-                                    },
-                                ) {
-                                    entry.Content()
+                                        entry.Content()
+                                    }
                                 }
                             }
+                            CompositionLocalProvider(
+                                LocalNavigationBottomPadding provides
+                                    layoutPaddingValues.calculateBottomPadding(),
+                                LocalTopLevelBottomBarVisibleSetter provides
+                                    { showTopLevelBottomBar = it },
+                                LocalTopLevelFabSetter provides { key, state ->
+                                    if (state == null) {
+                                        topLevelFabStates.remove(key = key)
+                                    } else {
+                                        topLevelFabStates[key] = state
+                                    }
+                                },
+                            ) {
+                                NavDisplay(
+                                    entries = navState.rememberEntries(
+                                        entryProvider = provider,
+                                        entryDecorator = navigationInsetsDecorator,
+                                    ),
+                                    onBack = { navState.goBack() },
+                                    transitionSpec = {
+                                        navState.navigationTransition(
+                                            initialState = initialState,
+                                            targetState = targetState,
+                                        )
+                                    },
+                                    popTransitionSpec = {
+                                        navState.navigationTransition(
+                                            initialState = initialState,
+                                            targetState = targetState,
+                                        )
+                                    },
+                                    predictivePopTransitionSpec = {
+                                        navState.navigationTransition(
+                                            initialState = initialState,
+                                            targetState = targetState,
+                                            isPredictive = true,
+                                        )
+                                    },
+                                )
+                            }
                         }
-                        CompositionLocalProvider(
-                            LocalNavigationBottomPadding provides
-                                layoutPaddingValues.calculateBottomPadding(),
-                            LocalTopLevelBottomBarVisibleSetter provides
-                                { showTopLevelBottomBar = it },
-                            LocalTopLevelFabSetter provides { key, state ->
-                                if (state == null) {
-                                    topLevelFabStates.remove(key = key)
-                                } else {
-                                    topLevelFabStates[key] = state
-                                }
-                            },
-                        ) {
-                            NavDisplay(
-                                entries = navState.rememberEntries(
-                                    entryProvider = provider,
-                                    entryDecorator = navigationInsetsDecorator,
-                                ),
-                                onBack = { navState.goBack() },
-                                transitionSpec = {
-                                    navState.navigationTransition(
-                                        initialState = initialState,
-                                        targetState = targetState,
-                                    )
-                                },
-                                popTransitionSpec = {
-                                    navState.navigationTransition(
-                                        initialState = initialState,
-                                        targetState = targetState,
-                                    )
-                                },
-                                predictivePopTransitionSpec = {
-                                    navState.navigationTransition(
-                                        initialState = initialState,
-                                        targetState = targetState,
-                                        isPredictive = true,
-                                    )
-                                },
-                            )
+                        if (showDownloaderSheet) {
+                            BackHandler { showDownloaderSheet = false }
+                            DownloaderSheet(onDismiss = { showDownloaderSheet = false })
                         }
                     }
                 }

@@ -93,11 +93,14 @@ internal fun MediaPlayerControls(
     val mediaPresentationState = rememberMediaPresentationState(player = player)
     val controller = player as? MediaController
     var overlayView by remember { mutableStateOf<OverlayView?>(value = null) }
+    val isUserSeeking = seekGestureState.isSeeking || seekGestureState.isAwaitingSeekConfirmation
     val progressState = rememberVisiblePlaybackProgress(
         player = player,
-        visible =
-            (controlsVisibilityState.controlsVisible && !controlsVisibilityState.controlsLocked) ||
-                overlayView == OverlayView.CHAPTERS,
+        visible = !isUserSeeking &&
+            (
+                (controlsVisibilityState.controlsVisible && !controlsVisibilityState.controlsLocked) ||
+                    overlayView == OverlayView.CHAPTERS
+                ),
     )
     val chaptersState = rememberChaptersState(
         player = player,

@@ -658,4 +658,37 @@
         <item quantity="one">%d video lined up</item>
         <item quantity="other">%d videos lined up</item>
     </plurals>
+    <string name="downloader_title">Downloader</string>
+    <string name="downloader_description">Update yt-dlp and manage downloads</string>
+    <string name="downloader_url_label">Video or audio URL</string>
+    <string name="downloader_url_hint">https://…</string>
+    <string name="downloader_paste">Paste</string>
+    <string name="downloader_clear">Clear</string>
+    <string name="downloader_fetch_formats">Fetch formats</string>
+    <string name="downloader_fetching">Fetching available formats…</string>
+    <string name="downloader_invalid_url">Enter a valid http:// or https:// URL.</string>
+    <string name="downloader_no_formats">No downloadable formats were found for this link.</string>
+    <string name="downloader_size_unknown">Size varies</string>
+    <string name="downloader_start_download">Download</string>
+    <string name="downloader_cancel">Cancel</string>
+    <string name="downloader_channel_name">Downloads</string>
+    <string name="downloader_channel_description">Shows progress for active video and audio downloads</string>
+    <string name="downloader_saved_to">Saved to %1$s</string>
+    <string name="downloader_status_preparing">Preparing download…</string>
+    <string name="downloader_status_downloading">Downloading…</string>
+    <string name="downloader_status_processing">Finalizing media…</string>
+    <string name="downloader_status_saving">Saving to library…</string>
+    <string name="downloader_status_completed">Download complete</string>
+    <string name="downloader_status_canceled">Download canceled</string>
+    <string name="downloader_status_failed">Download failed</string>
+    <string name="downloader_update_ytdlp">Update yt-dlp</string>
+    <string name="downloader_updating_ytdlp">Checking for yt-dlp updates…</string>
+    <string name="downloader_ytdlp_updated">yt-dlp updated to latest stable release.</string>
+    <string name="downloader_ytdlp_up_to_date">yt-dlp is already up to date.</string>
+    <string name="downloader_ytdlp_version">yt-dlp version</string>
+    <string name="downloader_engine_status">Engine status</string>
+    <string name="downloader_engine_ready">Ready</string>
+    <string name="downloader_engine_initializing">Initializing…</string>
+    <string name="downloader_save_location">Save location</string>
+    <string name="downloader_save_location_summary">Videos: Movies/Player • Audio: Download/Player</string>
 </resources>

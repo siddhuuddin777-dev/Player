@@ -55,3 +55,11 @@
 -dontwarn org.ietf.jgss.**
 -dontwarn org.openjsse.**
 -dontwarn java.rmi.UnmarshalException
+
+# youtubedl-android executes Python/yt-dlp and parses JSON via Jackson.
+-keep class com.yausername.** { *; }
+-keep class org.apache.commons.compress.archivers.zip.** { *; }
+-keep class com.fasterxml.jackson.** { *; }
+-dontwarn com.fasterxml.jackson.**
+-dontwarn org.apache.commons.**
+-dontwarn java.beans.**

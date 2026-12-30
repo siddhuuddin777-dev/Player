@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -40,6 +43,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -48,6 +53,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.Chapter
 import dev.anilbeesetti.nextplayer.feature.player.LocalUseMaterialYouControls
 import dev.anilbeesetti.nextplayer.feature.player.state.currentChapterIndex
+import kotlin.math.abs
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -61,21 +67,25 @@ internal fun PlayerSeekbar(
     chapters: List<Chapter>,
     onSeek: (Float) -> Unit,
     onSeekFinished: () -> Unit,
+    onTapSeek: ((Float) -> Unit)? = null,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
+    val currentOnSeek by rememberUpdatedState(newValue = onSeek)
     val currentOnSeekFinished by rememberUpdatedState(newValue = onSeekFinished)
+    val currentOnTapSeek by rememberUpdatedState(newValue = onTapSeek)
+    val currentPosition by rememberUpdatedState(newValue = position)
     var isScrubbing by remember { mutableStateOf(value = false) }
     var lastSeekChapterIndex by remember(chapters) { mutableStateOf<Int?>(value = null) }
     val onValueChange: (Float) -> Unit = { value ->
         isScrubbing = true
         val chapterIndex = chapters.currentChapterIndex(value.toLong())
         val previousChapterIndex =
-            lastSeekChapterIndex ?: chapters.currentChapterIndex(position.toLong())
+            lastSeekChapterIndex ?: chapters.currentChapterIndex(currentPosition.toLong())
         if (chapterIndex != previousChapterIndex) {
             hapticFeedback.performHapticFeedback(HapticFeedbackType.SegmentTick)
         }
         lastSeekChapterIndex = chapterIndex
-        onSeek(value)
+        currentOnSeek(value)
     }
     val onValueChangeFinished = {
         lastSeekChapterIndex = null
@@ -90,33 +100,86 @@ internal fun PlayerSeekbar(
         onDispose { onValueChangeFinished() }
     }
     var isFocused by remember { mutableStateOf(value = false) }
-    val focusModifier = modifier
+    val focusModifier = Modifier
         .fillMaxWidth()
         .onFocusChanged {
             if (isFocused && !it.isFocused) onValueChangeFinished()
             isFocused = it.isFocused
         }
     CompositionLocalProvider(value = LocalLayoutDirection provides LayoutDirection.Ltr) {
-        if (useMaterialYouControls) {
-            MaterialYouSlider(
-                modifier = focusModifier,
-                isFocused = isFocused,
-                chapters = chapters,
-                value = position,
-                valueRange = 0f..(duration.takeIf { it > 0 } ?: 0f),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-            )
-        } else {
-            SimpleSlider(
-                modifier = focusModifier,
-                isFocused = isFocused,
-                chapters = chapters,
-                value = position,
-                valueRange = 0f..(duration.takeIf { it > 0 } ?: 0f),
-                onValueChange = onValueChange,
-                onValueChangeFinished = onValueChangeFinished,
-            )
+        Box(
+            modifier = modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .pointerInput(duration) {
+                    if (duration <= 0f || size.width <= 0) return@pointerInput
+                    val touchSlop = viewConfiguration.touchSlop
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = PointerEventPass.Initial,
+                        )
+                        val downPos = down.position
+                        var movedBeyondSlop = false
+                        var upEventPosition: Offset? = null
+                        while (true) {
+                            val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (abs(change.position.x - downPos.x) > touchSlop ||
+                                abs(change.position.y - downPos.y) > touchSlop
+                            ) {
+                                movedBeyondSlop = true
+                            }
+                            if (!change.pressed) {
+                                if (!movedBeyondSlop) {
+                                    upEventPosition = change.position
+                                    change.consume()
+                                }
+                                break
+                            }
+                        }
+                        if (upEventPosition != null) {
+                            val fraction = (upEventPosition.x / size.width.toFloat())
+                                .coerceIn(
+                                    minimumValue = 0f,
+                                    maximumValue = 1f,
+                                )
+                            val targetPosition = fraction * duration
+                            val tapHandler = currentOnTapSeek
+                            if (tapHandler != null) {
+                                lastSeekChapterIndex = null
+                                isScrubbing = false
+                                tapHandler(targetPosition)
+                            } else {
+                                onValueChange(targetPosition)
+                                onValueChangeFinished()
+                            }
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            if (useMaterialYouControls) {
+                MaterialYouSlider(
+                    modifier = focusModifier,
+                    isFocused = isFocused,
+                    chapters = chapters,
+                    value = position,
+                    valueRange = 0f..(duration.takeIf { it > 0 } ?: 0f),
+                    onValueChange = onValueChange,
+                    onValueChangeFinished = onValueChangeFinished,
+                )
+            } else {
+                SimpleSlider(
+                    modifier = focusModifier,
+                    isFocused = isFocused,
+                    chapters = chapters,
+                    value = position,
+                    valueRange = 0f..(duration.takeIf { it > 0 } ?: 0f),
+                    onValueChange = onValueChange,
+                    onValueChangeFinished = onValueChangeFinished,
+                )
+            }
         }
     }
 }

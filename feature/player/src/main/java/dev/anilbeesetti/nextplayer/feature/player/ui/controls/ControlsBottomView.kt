@@ -84,6 +84,8 @@ fun ControlsBottomView(
     onPlayInBackgroundClick: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekEnd: () -> Unit,
+    pendingPositionMs: Long? = null,
+    onTapSeek: ((Long) -> Unit)? = null,
 ) {
     val systemBarsPadding = WindowInsets.systemBars.union(
         WindowInsets.displayCutout,
@@ -127,10 +129,10 @@ fun ControlsBottomView(
                             vertical = 1.dp,
                         ),
                     ) {
-                        val timeTextPositionMs by remember(progressState) {
+                        val timeTextPositionMs by remember(progressState, pendingPositionMs) {
                             derivedStateOf {
-                                val wholeSeconds =
-                                    progressState.currentPositionMs / MILLISECONDS_PER_SECOND
+                                val rawPosition = pendingPositionMs ?: progressState.currentPositionMs
+                                val wholeSeconds = rawPosition / MILLISECONDS_PER_SECOND
                                 wholeSeconds * MILLISECONDS_PER_SECOND
                             }
                         }
@@ -215,11 +217,12 @@ fun ControlsBottomView(
                 }
             }
             PlayerSeekbar(
-                position = progressState.currentPositionMs.toFloat(),
+                position = (pendingPositionMs ?: progressState.currentPositionMs).toFloat(),
                 duration = progressState.durationMs.toFloat(),
                 chapters = chaptersState.chapters,
                 onSeek = { onSeek(it.toLong()) },
                 onSeekFinished = { onSeekEnd() },
+                onTapSeek = onTapSeek?.let { handler -> { pos -> handler(pos.toLong()) } },
             )
             Row(
                 modifier = Modifier

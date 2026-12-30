@@ -3,6 +3,7 @@ package dev.anilbeesetti.nextplayer.feature.player.state
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +17,9 @@ import dev.anilbeesetti.nextplayer.feature.player.extensions.formatted
 import dev.anilbeesetti.nextplayer.feature.player.extensions.setIsScrubbingModeEnabled
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+
+private const val SEEK_CONFIRMATION_TIMEOUT_MS = 1_500L
 
 @UnstableApi
 @Composable
@@ -35,7 +39,35 @@ fun rememberSeekGestureState(
             enableSeekGesture = enableSeekGesture,
         )
     }
-    DisposableEffect(key1 = seekGestureState) { onDispose { seekGestureState.onSeekEnd() } }
+    DisposableEffect(key1 = player, key2 = seekGestureState) {
+        val listener = object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK ||
+                    reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT
+                ) {
+                    seekGestureState.confirmSeek()
+                }
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            seekGestureState.onSeekEnd()
+        }
+    }
+    LaunchedEffect(
+        seekGestureState.isAwaitingSeekConfirmation,
+        seekGestureState.pendingSeekPositionMs,
+    ) {
+        if (seekGestureState.isAwaitingSeekConfirmation) {
+            delay(SEEK_CONFIRMATION_TIMEOUT_MS)
+            seekGestureState.confirmSeek()
+        }
+    }
     return seekGestureState
 }
 
@@ -48,6 +80,12 @@ class SeekGestureState(
     var isSeeking: Boolean by mutableStateOf(value = false)
         private set
 
+    var isAwaitingSeekConfirmation: Boolean by mutableStateOf(value = false)
+        private set
+
+    var pendingSeekPositionMs: Long? by mutableStateOf(value = null)
+        private set
+
     var seekStartPosition: Long? by mutableStateOf(value = null)
         private set
 
@@ -56,29 +94,56 @@ class SeekGestureState(
 
     private var seekStartX = 0f
 
+    fun onTapSeek(value: Long) {
+        val duration = player.duration
+        if (!player.isCurrentMediaItemSeekable || duration <= 0 || player.currentPosition < 0) {
+            reset(awaitConfirmation = false)
+            return
+        }
+        val position = resolveSeekPosition(
+            value = value,
+            duration = duration,
+        )
+        if (isSeeking) player.setIsScrubbingModeEnabled(enabled = false)
+        isSeeking = false
+        pendingSeekPositionMs = position
+        isAwaitingSeekConfirmation = true
+        seekStartPosition = null
+        seekAmount = null
+        seekStartX = 0f
+        player.seekTo(position)
+    }
+
     fun onSeek(value: Long) {
         val duration = player.duration
         if (!player.isCurrentMediaItemSeekable || duration <= 0 || player.currentPosition < 0) {
-            reset()
+            reset(awaitConfirmation = false)
             return
         }
-        // The slider represents its maximum as a Float, which can round down for long videos.
-        val position = if (value >= duration.toFloat().toLong()) {
-            duration
-        } else {
-            value.coerceAtLeast(0L)
-        }
+        val position = resolveSeekPosition(
+            value = value,
+            duration = duration,
+        )
         if (!isSeeking) {
             isSeeking = true
+            isAwaitingSeekConfirmation = false
             seekStartPosition = player.currentPosition
             player.setIsScrubbingModeEnabled(enabled = true)
         }
+        pendingSeekPositionMs = position
         seekAmount = position - seekStartPosition!!
         player.seekTo(position)
     }
 
     fun onSeekEnd() {
-        reset()
+        reset(awaitConfirmation = isSeeking && pendingSeekPositionMs != null)
+    }
+
+    fun confirmSeek() {
+        isAwaitingSeekConfirmation = false
+        if (!isSeeking) {
+            pendingSeekPositionMs = null
+        }
     }
 
     fun onDragStart(offset: Offset) {
@@ -88,6 +153,7 @@ class SeekGestureState(
         if (!player.isCurrentMediaItemSeekable) return
 
         isSeeking = true
+        isAwaitingSeekConfirmation = false
         seekStartX = offset.x
         seekStartPosition = player.currentPosition
 
@@ -99,7 +165,7 @@ class SeekGestureState(
         if (seekStartPosition == null) return
         val duration = player.duration
         if (duration <= 0 || player.currentPosition < 0) {
-            reset()
+            reset(awaitConfirmation = false)
             return
         }
         if (!player.isCurrentMediaItemSeekable) return
@@ -113,21 +179,35 @@ class SeekGestureState(
             minimumValue = 0L,
             maximumValue = duration,
         )
+        pendingSeekPositionMs = position
         seekAmount = position - seekStartPosition!!
         player.seekTo(position)
     }
 
     fun onDragEnd() {
-        reset()
+        reset(awaitConfirmation = isSeeking && pendingSeekPositionMs != null)
     }
 
-    private fun reset() {
+    private fun resolveSeekPosition(value: Long, duration: Long): Long =
+        // The slider represents its maximum as a Float, which can round down for long videos.
+        if (value >= duration.toFloat().toLong()) {
+            duration
+        } else {
+            value.coerceAtLeast(0L)
+        }
+
+    private fun reset(awaitConfirmation: Boolean) {
         if (isSeeking) player.setIsScrubbingModeEnabled(enabled = false)
         isSeeking = false
         seekStartPosition = null
         seekAmount = null
-
         seekStartX = 0f
+        if (awaitConfirmation) {
+            isAwaitingSeekConfirmation = true
+        } else {
+            isAwaitingSeekConfirmation = false
+            pendingSeekPositionMs = null
+        }
     }
 }
 

@@ -8,7 +8,9 @@ import dev.anilbeesetti.nextplayer.core.common.Logger
 import dev.anilbeesetti.nextplayer.core.common.di.DiQualifiers
 import dev.anilbeesetti.nextplayer.core.data.repository.NetworkConnectionRepository
 import dev.anilbeesetti.nextplayer.core.media.network.keys.SshKeyStore
+import dev.anilbeesetti.nextplayer.downloader.DownloaderEngine
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
@@ -36,6 +38,16 @@ class NextPlayerApplication :
         startKoin<NextPlayerApplication> {
             allowOverride(override = false)
             androidContext(androidContext = this@NextPlayerApplication)
+        }
+        applicationScope.launch(Dispatchers.IO) {
+            try {
+                DownloaderEngine.initialize(this@NextPlayerApplication)
+            } catch (error: Throwable) {
+                Logger.logError(
+                    tag = TAG,
+                    message = "Couldn't initialize downloader engine: ${error.message}",
+                )
+            }
         }
         applicationScope.launch {
             runCatching {

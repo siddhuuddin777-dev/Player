@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.DeveloperBoard
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.DoubleArrow
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FastForward
@@ -115,6 +116,7 @@ object NextIcons {
     val Decoder = Icons.Rounded.DeveloperBoard
     val Delete = Icons.Rounded.Delete
     val DoubleTap = Icons.Rounded.DoubleArrow
+    val Download = Icons.Rounded.Download
     val Edit = Icons.Rounded.Edit
     val Fast = Icons.Rounded.FastForward
     val FileOpen = Icons.Rounded.FileOpen

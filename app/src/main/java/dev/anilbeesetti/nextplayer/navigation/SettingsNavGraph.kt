@@ -3,6 +3,8 @@ package dev.anilbeesetti.nextplayer.navigation
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import dev.anilbeesetti.nextplayer.downloader.downloaderSettingsEntry
+import dev.anilbeesetti.nextplayer.downloader.navigateToDownloaderSettings
 import dev.anilbeesetti.nextplayer.settings.Setting
 import dev.anilbeesetti.nextplayer.settings.navigation.aboutPreferencesEntry
 import dev.anilbeesetti.nextplayer.settings.navigation.appearancePreferencesEntry
@@ -45,11 +47,13 @@ fun EntryProviderScope<NavKey>.settingsNavGraph(backStack: NavBackStack<NavKey>)
                 Setting.AUDIO -> backStack.navigateToAudioPreferences()
                 Setting.SUBTITLE -> backStack.navigateToSubtitlePreferences()
                 Setting.GENERAL -> backStack.navigateToGeneralPreferences()
+                Setting.DOWNLOADER -> backStack.navigateToDownloaderSettings()
                 Setting.ABOUT -> backStack.navigateToAboutPreferences()
                 Setting.DEVELOPER -> backStack.navigateToDeveloperPreferences()
             }
         },
     )
+    downloaderSettingsEntry(onNavigateUp = { backStack.removeLastIfNotRoot() })
     developerPreferencesEntry(onNavigateUp = { backStack.removeLastIfNotRoot() })
     appearancePreferencesEntry(
         onNavigateUp = { backStack.removeLastIfNotRoot() },

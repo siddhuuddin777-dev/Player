@@ -79,12 +79,16 @@ import dev.anilbeesetti.nextplayer.feature.videopicker.state.toSelectedVideo
 import kotlinx.coroutines.delay
 
 @Composable
-fun MediaPickerScreen(viewModel: MediaPickerViewModel) {
+fun MediaPickerScreen(
+    viewModel: MediaPickerViewModel,
+    onDownloadClick: (() -> Unit)? = null,
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     MediaPickerScreenContent(
         state = state,
         onAction = viewModel::onAction,
+        onDownloadClick = onDownloadClick,
     )
 }
 
@@ -97,6 +101,7 @@ fun MediaPickerScreen(viewModel: MediaPickerViewModel) {
 internal fun MediaPickerScreenContent(
     state: MediaPickerUiState,
     onAction: (MediaPickerAction) -> Unit = {},
+    onDownloadClick: (() -> Unit)? = null,
 ) {
     val selectionManager = rememberSelectionManager()
     val context = LocalContext.current
@@ -192,6 +197,17 @@ internal fun MediaPickerScreenContent(
                     }
                 },
                 actions = {
+                    if (onDownloadClick != null) {
+                        IconButton(
+                            onClick = onDownloadClick,
+                            modifier = topBarDownModifier.tvFocusRing(isTv = isTv),
+                        ) {
+                            Icon(
+                                imageVector = NextIcons.Download,
+                                contentDescription = stringResource(id = R.string.downloader_title),
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { onAction(MediaPickerAction.OnSearchClick) },
                         modifier = topBarDownModifier.tvFocusRing(isTv = isTv),

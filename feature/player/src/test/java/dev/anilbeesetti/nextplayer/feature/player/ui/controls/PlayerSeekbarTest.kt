@@ -196,4 +196,69 @@ class PlayerSeekbarTest {
             )
         }
     }
+
+    @Test
+    fun singleTapOnTrackSeeksImmediatelyForBothStyles() {
+        var position by mutableFloatStateOf(value = 100f)
+        var materialControls by mutableStateOf(value = false)
+        val tapSeeks = mutableListOf<Float>()
+        composeRule.setContent {
+            NextPlayerTheme {
+                CompositionLocalProvider(
+                    LocalUseMaterialYouControls provides materialControls,
+                ) {
+                    PlayerSeekbar(
+                        position = position,
+                        duration = 1_000f,
+                        chapters = emptyList(),
+                        onSeek = { position = it },
+                        onSeekFinished = {},
+                        onTapSeek = {
+                            tapSeeks += it
+                            position = it
+                        },
+                    )
+                }
+            }
+        }
+
+        val slider = composeRule.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo),
+        )
+        for (material in listOf(
+            false,
+            true,
+        )) {
+            composeRule.runOnIdle {
+                materialControls = material
+                position = 100f
+                tapSeeks.clear()
+            }
+            slider.performTouchInput {
+                down(
+                    position = Offset(
+                        x = width * 0.7f,
+                        y = centerY,
+                    ),
+                )
+                up()
+            }
+            composeRule.runOnIdle {
+                assertEquals(
+                    1,
+                    tapSeeks.size,
+                )
+                assertEquals(
+                    700f,
+                    tapSeeks.single(),
+                    15f,
+                )
+                assertEquals(
+                    700f,
+                    position,
+                    15f,
+                )
+            }
+        }
+    }
 }

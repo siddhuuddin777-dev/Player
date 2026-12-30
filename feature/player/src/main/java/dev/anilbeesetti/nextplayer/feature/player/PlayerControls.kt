@@ -107,7 +107,15 @@ fun PlayerControls(
                     isPipSupported = isPipSupported,
                     showRemainingTime = playerPreferences.showRemainingTime,
                     onToggleTimeDisplay = onToggleTimeDisplay,
-                    onSeek = seekGestureState::onSeek,
+                    pendingPositionMs = seekGestureState.pendingSeekPositionMs,
+                    onTapSeek = { positionMs ->
+                        controlsVisibilityState.showControls()
+                        seekGestureState.onTapSeek(positionMs)
+                    },
+                    onSeek = { positionMs ->
+                        controlsVisibilityState.showControls()
+                        seekGestureState.onSeek(positionMs)
+                    },
                     onSeekEnd = seekGestureState::onSeekEnd,
                     onPlaybackSpeedClick = { onShowOverlay(OverlayView.PLAYBACK_SPEED) },
                     onPlayInBackgroundClick = onPlayInBackgroundClick,

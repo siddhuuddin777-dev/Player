@@ -120,6 +120,7 @@ enum class Setting {
     AUDIO,
     SUBTITLE,
     GENERAL,
+    DOWNLOADER,
     ABOUT,
     DEVELOPER,
 }
@@ -177,6 +178,12 @@ private enum class SettingRow(
         descriptionResId = R.string.general_description,
         icon = NextIcons.ExtraSettings,
         setting = Setting.GENERAL,
+    ),
+    DOWNLOADER(
+        titleResId = R.string.downloader_title,
+        descriptionResId = R.string.downloader_description,
+        icon = NextIcons.Download,
+        setting = Setting.DOWNLOADER,
     ),
     ABOUT(
         titleResId = R.string.about_name,

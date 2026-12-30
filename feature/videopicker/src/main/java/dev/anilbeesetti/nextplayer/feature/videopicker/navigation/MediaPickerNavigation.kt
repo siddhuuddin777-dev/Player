@@ -26,6 +26,7 @@ fun EntryProviderScope<NavKey>.mediaPickerEntry(
     onSettingsClick: () -> Unit,
     onSearchClick: () -> Unit,
     onVaultClick: () -> Unit,
+    onDownloadClick: (() -> Unit)? = null,
 ) {
     entry<MediaPickerRoute> { key ->
         val output = MediaPickerViewModel.Output(
@@ -46,6 +47,9 @@ fun EntryProviderScope<NavKey>.mediaPickerEntry(
             },
         )
         SideEffect { viewModel.output = output }
-        MediaPickerScreen(viewModel = viewModel)
+        MediaPickerScreen(
+            viewModel = viewModel,
+            onDownloadClick = onDownloadClick,
+        )
     }
 }
