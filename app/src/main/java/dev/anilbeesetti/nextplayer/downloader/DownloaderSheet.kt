@@ -67,10 +67,7 @@ import dev.anilbeesetti.nextplayer.core.ui.designsystem.NextIcons
 import kotlinx.coroutines.launch
 
 @Composable
-fun DownloaderSheet(
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun DownloaderSheet(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val downloadState by DownloadStateHolder.state.collectAsStateWithLifecycle()
@@ -237,7 +234,11 @@ fun DownloaderSheet(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     label = { Text(text = stringResource(coreUiR.string.downloader_url_label)) },
-                    placeholder = { Text(text = stringResource(coreUiR.string.downloader_url_hint)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(coreUiR.string.downloader_url_hint),
+                        )
+                    },
                     trailingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (urlInput.isNotEmpty()) {
@@ -251,7 +252,9 @@ fun DownloaderSheet(
                                 ) {
                                     Icon(
                                         imageVector = NextIcons.Close,
-                                        contentDescription = stringResource(coreUiR.string.downloader_clear),
+                                        contentDescription = stringResource(
+                                            coreUiR.string.downloader_clear,
+                                        ),
                                     )
                                 }
                             }
@@ -337,7 +340,11 @@ fun DownloaderSheet(
                     }
                 }
 
-                if (downloadState.isActive || downloadState.isCompleted || downloadState.errorMessage != null || downloadState.isCanceled) {
+                val showProgressCard = downloadState.isActive ||
+                    downloadState.isCompleted ||
+                    downloadState.errorMessage != null ||
+                    downloadState.isCanceled
+                if (showProgressCard) {
                     DownloadProgressCard(
                         state = downloadState,
                         onCancel = {
@@ -388,10 +395,13 @@ fun DownloaderSheet(
                             modifier = Modifier.size(18.dp),
                         )
                         Spacer(modifier = Modifier.width(8.dp))
+                        val downloadLabel = stringResource(
+                            coreUiR.string.downloader_start_download,
+                        )
                         Text(
                             text = chosenOption?.let {
-                                "${stringResource(coreUiR.string.downloader_start_download)} • ${it.label}"
-                            } ?: stringResource(coreUiR.string.downloader_start_download),
+                                "$downloadLabel • ${it.label}"
+                            } ?: downloadLabel,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -452,9 +462,12 @@ private fun VideoMetadataHeader(metadata: VideoMetadata) {
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                val formattedDuration = DownloaderEngine
+                    .formatDuration(metadata.durationSeconds)
+                    .takeIf { it.isNotBlank() }
                 val subtitle = listOfNotNull(
                     metadata.uploader,
-                    DownloaderEngine.formatDuration(metadata.durationSeconds).takeIf { it.isNotBlank() },
+                    formattedDuration,
                 ).joinToString(" • ")
                 if (subtitle.isNotBlank()) {
                     Text(
@@ -471,11 +484,7 @@ private fun VideoMetadataHeader(metadata: VideoMetadata) {
 }
 
 @Composable
-private fun FormatOptionRow(
-    option: DownloadFormatOption,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
+private fun FormatOptionRow(option: DownloadFormatOption, selected: Boolean, onClick: () -> Unit) {
     val sizeText = DownloaderEngine.formatBytes(option.estimatedBytes)
         ?: stringResource(coreUiR.string.downloader_size_unknown)
     Surface(
@@ -523,17 +532,18 @@ private fun FormatOptionRow(
             Text(
                 text = sizeText,
                 style = MaterialTheme.typography.labelMedium,
-                color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = 0.8f),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    Color.White.copy(alpha = 0.8f)
+                },
             )
         }
     }
 }
 
 @Composable
-private fun DownloadProgressCard(
-    state: DownloadTaskState,
-    onCancel: () -> Unit,
-) {
+private fun DownloadProgressCard(state: DownloadTaskState, onCancel: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -588,7 +598,12 @@ private fun DownloadProgressCard(
             }
             if (state.isActive) {
                 LinearProgressIndicator(
-                    progress = { (state.progressPercent / 100f).coerceIn(0f, 1f) },
+                    progress = {
+                        (state.progressPercent / 100f).coerceIn(
+                            minimumValue = 0f,
+                            maximumValue = 1f,
+                        )
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(6.dp)

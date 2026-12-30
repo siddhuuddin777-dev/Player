@@ -59,6 +59,17 @@ jobs:
           fileName: 'release.jks'
           encodedString: ${{ secrets.KEYSTORE }}
 
+      - name: Stage arm64-v8a libc++_shared.so for FFmpeg
+        run: |
+          libcxx=$(find "${ANDROID_HOME}/ndk" -path "*/aarch64-linux-android/libc++_shared.so" 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$libcxx" ]; then
+            echo "Android NDK libc++_shared.so not found under ${ANDROID_HOME}/ndk" >&2
+            exit 1
+          fi
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp "$libcxx" app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          ls -lh app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+
       - name: Build signed arm64-v8a release APK
         run: |
           ./gradlew :app:assembleRelease \
@@ -89,11 +100,7 @@ jobs:
           unzip -l "$dest_apk" | grep -q "lib/arm64-v8a/libpython.so"
           unzip -l "$dest_apk" | grep -q "lib/arm64-v8a/libffmpeg.so"
           unzip -l "$dest_apk" | grep -q "lib/arm64-v8a/libqjs.so"
-          if unzip -l "$dest_apk" | grep -q "lib/arm64-v8a/libc++_shared.so"; then
-            echo "libc++_shared.so PRESENT in arm64-v8a"
-          else
-            echo "WARNING: libc++_shared.so NOT found in lib/arm64-v8a/"
-          fi
+          unzip -l "$dest_apk" | grep -q "lib/arm64-v8a/libc++_shared.so"
 
           apksigner=$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)
           if [ -z "$apksigner" ]; then

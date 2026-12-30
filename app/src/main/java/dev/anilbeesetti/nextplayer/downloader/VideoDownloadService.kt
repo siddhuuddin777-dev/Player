@@ -93,8 +93,14 @@ class VideoDownloadService : Service() {
                     .ifBlank { "bestvideo+bestaudio/best" }
                 val qualityLabel = intent.getStringExtra(EXTRA_QUALITY_LABEL).orEmpty()
                 val outputExt = intent.getStringExtra(EXTRA_OUTPUT_EXT).orEmpty().ifBlank { "mp4" }
-                val isAudioOnly = intent.getBooleanExtra(EXTRA_IS_AUDIO_ONLY, false)
-                val isProgressive = intent.getBooleanExtra(EXTRA_IS_PROGRESSIVE, false)
+                val isAudioOnly = intent.getBooleanExtra(
+                    EXTRA_IS_AUDIO_ONLY,
+                    false,
+                )
+                val isProgressive = intent.getBooleanExtra(
+                    EXTRA_IS_PROGRESSIVE,
+                    false,
+                )
                 val processId = UUID.randomUUID().toString()
                 activeProcessId = processId
 
@@ -173,7 +179,10 @@ class VideoDownloadService : Service() {
                 } else {
                     Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
                 }
-                File(base, PLAYER_FOLDER_NAME).apply { mkdirs() }
+                File(
+                    base,
+                    PLAYER_FOLDER_NAME,
+                ).apply { mkdirs() }
             } else {
                 workDir
             }
@@ -183,16 +192,38 @@ class VideoDownloadService : Service() {
                 addOption("--no-warnings")
                 addOption("--newline")
                 addOption("--restrict-filenames")
-                addOption("-f", formatSelector)
-                addOption("-o", File(targetDir, "%(title).120B.%(ext)s").absolutePath)
+                addOption(
+                    "-f",
+                    formatSelector,
+                )
+                addOption(
+                    "-o",
+                    File(
+                        targetDir,
+                        "%(title).120B.%(ext)s",
+                    ).absolutePath,
+                )
                 if (isAudioOnly) {
                     addOption("-x")
-                    addOption("--audio-format", outputExt)
-                    if (outputExt.equals("mp3", ignoreCase = true)) {
-                        addOption("--audio-quality", "0")
+                    addOption(
+                        "--audio-format",
+                        outputExt,
+                    )
+                    if (outputExt.equals(
+                            other = "mp3",
+                            ignoreCase = true,
+                        )
+                    ) {
+                        addOption(
+                            "--audio-quality",
+                            "0",
+                        )
                     }
                 } else if (!isProgressive) {
-                    addOption("--merge-output-format", "mp4")
+                    addOption(
+                        "--merge-output-format",
+                        "mp4",
+                    )
                 }
             }
 
@@ -203,12 +234,26 @@ class VideoDownloadService : Service() {
             ) { progress, etaInSeconds, line ->
                 val speed = SPEED_REGEX.find(line)?.groupValues?.getOrNull(1).orEmpty()
                 val etaFormatted = if (etaInSeconds >= 0L) formatEta(etaInSeconds) else ""
-                val clampedProgress = progress.takeIf { it >= 0f }?.toInt()?.coerceIn(0, 100)
+                val clampedProgress = progress
+                    .takeIf { it >= 0f }
+                    ?.toInt()
+                    ?.coerceIn(
+                        minimumValue = 0,
+                        maximumValue = 100,
+                    )
                 val statusLabel = when {
-                    line.contains("[Merger]", ignoreCase = true) ||
-                        line.contains("[ExtractAudio]", ignoreCase = true) ||
-                        line.contains("size=", ignoreCase = true) ->
-                        getString(coreUiR.string.downloader_status_processing)
+                    line.contains(
+                        other = "[Merger]",
+                        ignoreCase = true,
+                    ) ||
+                        line.contains(
+                            other = "[ExtractAudio]",
+                            ignoreCase = true,
+                        ) ||
+                        line.contains(
+                            other = "size=",
+                            ignoreCase = true,
+                        ) -> getString(coreUiR.string.downloader_status_processing)
 
                     else -> getString(coreUiR.string.downloader_status_downloading)
                 }
@@ -293,13 +338,19 @@ class VideoDownloadService : Service() {
                     isCompleted = true,
                     progressPercent = 100,
                     savedLocation = "$savedLabel/${outputFile.name}",
-                    statusText = getString(coreUiR.string.downloader_saved_to, savedLabel),
+                    statusText = getString(
+                        coreUiR.string.downloader_saved_to,
+                        savedLabel,
+                    ),
                     errorMessage = null,
                 )
             }
             postCompletionNotification(
                 title = title,
-                text = getString(coreUiR.string.downloader_saved_to, savedLabel),
+                text = getString(
+                    coreUiR.string.downloader_saved_to,
+                    savedLabel,
+                ),
                 isError = false,
             )
         } catch (cancelled: CancellationException) {
@@ -357,14 +408,28 @@ class VideoDownloadService : Service() {
             MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
         }
         val values = ContentValues().apply {
-            put(MediaStore.MediaColumns.DISPLAY_NAME, sourceFile.name)
-            put(MediaStore.MediaColumns.MIME_TYPE, mimeType)
-            put(MediaStore.MediaColumns.RELATIVE_PATH, relativePath)
-            put(MediaStore.MediaColumns.IS_PENDING, 1)
+            put(
+                MediaStore.MediaColumns.DISPLAY_NAME,
+                sourceFile.name,
+            )
+            put(
+                MediaStore.MediaColumns.MIME_TYPE,
+                mimeType,
+            )
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                relativePath,
+            )
+            put(
+                MediaStore.MediaColumns.IS_PENDING,
+                1,
+            )
         }
         val resolver = contentResolver
-        val itemUri = resolver.insert(collection, values)
-            ?: error("Could not create MediaStore entry for ${sourceFile.name}.")
+        val itemUri = resolver.insert(
+            collection,
+            values,
+        ) ?: error("Could not create MediaStore entry for ${sourceFile.name}.")
         try {
             resolver.openOutputStream(itemUri)?.use { output ->
                 sourceFile.inputStream().use { input ->
@@ -372,8 +437,16 @@ class VideoDownloadService : Service() {
                 }
             } ?: error("Could not open MediaStore output stream.")
             values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            resolver.update(itemUri, values, null, null)
+            values.put(
+                MediaStore.MediaColumns.IS_PENDING,
+                0,
+            )
+            resolver.update(
+                itemUri,
+                values,
+                null,
+                null,
+            )
 
             var scannedPath: String? = null
             resolver.query(
@@ -396,13 +469,20 @@ class VideoDownloadService : Service() {
                 )
             }
         } catch (error: Throwable) {
-            resolver.delete(itemUri, null, null)
+            resolver.delete(
+                itemUri,
+                null,
+                null,
+            )
             throw error
         }
     }
 
     private fun guessMimeType(fileName: String, isAudioOnly: Boolean): String {
-        val ext = fileName.substringAfterLast('.', "").lowercase()
+        val ext = fileName.substringAfterLast(
+            delimiter = '.',
+            missingDelimiterValue = "",
+        ).lowercase()
         val guessed = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
         if (!guessed.isNullOrBlank()) return guessed
         return if (isAudioOnly) "audio/*" else "video/mp4"
@@ -441,14 +521,21 @@ class VideoDownloadService : Service() {
         progress: Int,
         indeterminate: Boolean,
         processId: String,
-    ) = NotificationCompat.Builder(this, CHANNEL_ID)
+    ) = NotificationCompat.Builder(
+        this,
+        CHANNEL_ID,
+    )
         .setSmallIcon(android.R.drawable.stat_sys_download)
         .setContentTitle(title)
         .setContentText(text)
         .setStyle(NotificationCompat.BigTextStyle().bigText(text))
         .setOngoing(true)
         .setOnlyAlertOnce(true)
-        .setProgress(100, progress, indeterminate)
+        .setProgress(
+            100,
+            progress,
+            indeterminate,
+        )
         .setContentIntent(openAppPendingIntent())
         .addAction(
             android.R.drawable.ic_menu_close_clear_cancel,
@@ -458,7 +545,10 @@ class VideoDownloadService : Service() {
         .build()
 
     private fun postCompletionNotification(title: String, text: String, isError: Boolean) {
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(
+            this,
+            CHANNEL_ID,
+        )
             .setSmallIcon(
                 if (isError) {
                     android.R.drawable.stat_notify_error
@@ -472,11 +562,17 @@ class VideoDownloadService : Service() {
             .setAutoCancel(true)
             .setContentIntent(openAppPendingIntent())
             .build()
-        notificationManager.notify(RESULT_NOTIFICATION_ID, notification)
+        notificationManager.notify(
+            RESULT_NOTIFICATION_ID,
+            notification,
+        )
     }
 
     private fun openAppPendingIntent(): PendingIntent {
-        val launchIntent = Intent(this, MainActivity::class.java).apply {
+        val launchIntent = Intent(
+            this,
+            MainActivity::class.java,
+        ).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(
@@ -488,9 +584,15 @@ class VideoDownloadService : Service() {
     }
 
     private fun cancelPendingIntent(processId: String): PendingIntent {
-        val cancelIntent = Intent(this, VideoDownloadService::class.java).apply {
+        val cancelIntent = Intent(
+            this,
+            VideoDownloadService::class.java,
+        ).apply {
             action = ACTION_CANCEL_DOWNLOAD
-            putExtra(EXTRA_PROCESS_ID, processId)
+            putExtra(
+                EXTRA_PROCESS_ID,
+                processId,
+            )
         }
         return PendingIntent.getService(
             this,
@@ -515,7 +617,10 @@ class VideoDownloadService : Service() {
     }
 
     private fun stopForegroundAndSelf() {
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        ServiceCompat.stopForeground(
+            this,
+            ServiceCompat.STOP_FOREGROUND_REMOVE,
+        )
         stopSelf()
     }
 
@@ -524,9 +629,18 @@ class VideoDownloadService : Service() {
         val minutes = (seconds % 3600) / 60
         val secs = seconds % 60
         return if (hours > 0) {
-            String.format("%d:%02d:%02d", hours, minutes, secs)
+            String.format(
+                "%d:%02d:%02d",
+                hours,
+                minutes,
+                secs,
+            )
         } else {
-            String.format("%02d:%02d", minutes, secs)
+            String.format(
+                "%02d:%02d",
+                minutes,
+                secs,
+            )
         }
     }
 
@@ -552,23 +666,56 @@ class VideoDownloadService : Service() {
         private const val EXTRA_PROCESS_ID = "extra_process_id"
 
         fun start(context: Context, url: String, title: String, option: DownloadFormatOption) {
-            val intent = Intent(context, VideoDownloadService::class.java).apply {
+            val intent = Intent(
+                context,
+                VideoDownloadService::class.java,
+            ).apply {
                 action = ACTION_START_DOWNLOAD
-                putExtra(EXTRA_URL, url)
-                putExtra(EXTRA_TITLE, title)
-                putExtra(EXTRA_FORMAT_SELECTOR, option.formatSelector)
-                putExtra(EXTRA_QUALITY_LABEL, option.label)
-                putExtra(EXTRA_OUTPUT_EXT, option.outputExt)
-                putExtra(EXTRA_IS_AUDIO_ONLY, option.isAudioOnly)
-                putExtra(EXTRA_IS_PROGRESSIVE, option.isProgressive)
+                putExtra(
+                    EXTRA_URL,
+                    url,
+                )
+                putExtra(
+                    EXTRA_TITLE,
+                    title,
+                )
+                putExtra(
+                    EXTRA_FORMAT_SELECTOR,
+                    option.formatSelector,
+                )
+                putExtra(
+                    EXTRA_QUALITY_LABEL,
+                    option.label,
+                )
+                putExtra(
+                    EXTRA_OUTPUT_EXT,
+                    option.outputExt,
+                )
+                putExtra(
+                    EXTRA_IS_AUDIO_ONLY,
+                    option.isAudioOnly,
+                )
+                putExtra(
+                    EXTRA_IS_PROGRESSIVE,
+                    option.isProgressive,
+                )
             }
-            ContextCompat.startForegroundService(context, intent)
+            ContextCompat.startForegroundService(
+                context,
+                intent,
+            )
         }
 
         fun cancel(context: Context, processId: String?) {
-            val intent = Intent(context, VideoDownloadService::class.java).apply {
+            val intent = Intent(
+                context,
+                VideoDownloadService::class.java,
+            ).apply {
                 action = ACTION_CANCEL_DOWNLOAD
-                putExtra(EXTRA_PROCESS_ID, processId)
+                putExtra(
+                    EXTRA_PROCESS_ID,
+                    processId,
+                )
             }
             context.startService(intent)
         }

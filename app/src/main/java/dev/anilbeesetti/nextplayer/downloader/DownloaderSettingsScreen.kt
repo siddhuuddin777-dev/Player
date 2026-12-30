@@ -150,13 +150,14 @@ private fun DownloaderSettingsScreen(onNavigateUp: () -> Unit) {
                                 updateFailed = false
                                 updateFeedback = when (status) {
                                     YoutubeDL.UpdateStatus.DONE ->
-                                        context.getString(coreUiR.string.downloader_ytdlp_updated)
+                                        context.getString(
+                                            coreUiR.string.downloader_ytdlp_updated,
+                                        )
 
-                                    YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE ->
-                                        context.getString(coreUiR.string.downloader_ytdlp_up_to_date)
-
-                                    null ->
-                                        context.getString(coreUiR.string.downloader_ytdlp_up_to_date)
+                                    YoutubeDL.UpdateStatus.ALREADY_UP_TO_DATE, null ->
+                                        context.getString(
+                                            coreUiR.string.downloader_ytdlp_up_to_date,
+                                        )
                                 }
                             }
                             .onFailure { error ->

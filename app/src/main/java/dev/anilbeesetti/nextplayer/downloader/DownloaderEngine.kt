@@ -7,6 +7,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.mapper.VideoFormat
 import com.yausername.youtubedl_android.mapper.VideoInfo
 import dev.anilbeesetti.nextplayer.core.common.Logger
+import java.io.File
 import kotlin.math.roundToLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +74,7 @@ object DownloaderEngine {
             if (ytdlpError == null) {
                 try {
                     FFmpeg.getInstance().init(appContext)
+                    ensureLibcxxSharedInFfmpegLibDir(appContext)
                 } catch (error: Throwable) {
                     ffmpegError = error
                     Logger.logError(
@@ -91,12 +93,39 @@ object DownloaderEngine {
                 if (ffmpegError != null) {
                     Logger.logError(
                         tag = TAG,
-                        message = "FFmpeg unavailable; progressive downloads remain active: ${ffmpegError.message}",
+                        message = "FFmpeg unavailable; progressive only: ${ffmpegError.message}",
                     )
                 }
                 mutableStatus.value = EngineStatus.Ready
                 Result.success(Unit)
             }
+        }
+    }
+
+    /**
+     * Workaround for youtubedl-android ffmpeg 0.18.1 omitting libc++_shared.so
+     * needed by librubberband.so (https://github.com/yausername/youtubedl-android/issues/369).
+     */
+    private fun ensureLibcxxSharedInFfmpegLibDir(appContext: Context) {
+        val bundled = File(
+            appContext.applicationInfo.nativeLibraryDir,
+            "libc++_shared.so",
+        )
+        if (!bundled.exists()) return
+        val ffmpegLibDir = File(
+            appContext.noBackupFilesDir,
+            "youtubedl-android/packages/ffmpeg/usr/lib",
+        )
+        if (!ffmpegLibDir.exists()) return
+        val target = File(
+            ffmpegLibDir,
+            "libc++_shared.so",
+        )
+        if (!target.exists() || target.length() != bundled.length()) {
+            bundled.copyTo(
+                target = target,
+                overwrite = true,
+            )
         }
     }
 
@@ -135,7 +164,10 @@ object DownloaderEngine {
                     tag = TAG,
                     message = "fetchFormats failed for $url: $detail",
                 )
-                throw IllegalStateException(detail, error)
+                throw IllegalStateException(
+                    detail,
+                    error,
+                )
             }
         }
 
@@ -172,15 +204,25 @@ object DownloaderEngine {
 
     fun isValidUrl(url: String): Boolean {
         val trimmed = url.trim()
-        return trimmed.startsWith("https://", ignoreCase = true) ||
-            trimmed.startsWith("http://", ignoreCase = true)
+        return trimmed.startsWith(
+            prefix = "https://",
+            ignoreCase = true,
+        ) ||
+            trimmed.startsWith(
+                prefix = "http://",
+                ignoreCase = true,
+            )
     }
 
     private fun buildMetadata(sourceUrl: String, info: VideoInfo): VideoMetadata {
         val formats = info.formats.orEmpty()
         val durationSec = info.duration.coerceAtLeast(0)
         val bestAudio = formats
-            .filter { !it.acodec.isNullOrBlank() && it.acodec != "none" && (it.vcodec.isNullOrBlank() || it.vcodec == "none") }
+            .filter { format ->
+                val hasAudio = !format.acodec.isNullOrBlank() && format.acodec != "none"
+                val noVideo = format.vcodec.isNullOrBlank() || format.vcodec == "none"
+                hasAudio && noVideo
+            }
             .maxByOrNull { it.abr.takeIf { abr -> abr > 0 } ?: it.tbr }
         val bestAudioBytes = estimateFormatBytes(
             format = bestAudio,
@@ -282,8 +324,11 @@ object DownloaderEngine {
         )
         val m4aFormat = formats
             .filter {
-                (it.vcodec.isNullOrBlank() || it.vcodec == "none") &&
-                    it.ext.equals("m4a", ignoreCase = true)
+                val noVideo = it.vcodec.isNullOrBlank() || it.vcodec == "none"
+                noVideo && it.ext.equals(
+                    other = "m4a",
+                    ignoreCase = true,
+                )
             }
             .maxByOrNull { it.abr.takeIf { abr -> abr > 0 } ?: it.tbr }
         val m4aBytes = estimateFormatBytes(
@@ -336,9 +381,21 @@ object DownloaderEngine {
         val mb = kb * 1024.0
         val gb = mb * 1024.0
         return when {
-            bytes >= gb -> String.format("%.2f GB", bytes / gb)
-            bytes >= mb -> String.format("%.1f MB", bytes / mb)
-            bytes >= kb -> String.format("%.0f KB", bytes / kb)
+            bytes >= gb -> String.format(
+                "%.2f GB",
+                bytes / gb,
+            )
+
+            bytes >= mb -> String.format(
+                "%.1f MB",
+                bytes / mb,
+            )
+
+            bytes >= kb -> String.format(
+                "%.0f KB",
+                bytes / kb,
+            )
+
             else -> "$bytes B"
         }
     }
@@ -349,9 +406,18 @@ object DownloaderEngine {
         val minutes = (seconds % 3600) / 60
         val secs = seconds % 60
         return if (hours > 0) {
-            String.format("%d:%02d:%02d", hours, minutes, secs)
+            String.format(
+                "%d:%02d:%02d",
+                hours,
+                minutes,
+                secs,
+            )
         } else {
-            String.format("%d:%02d", minutes, secs)
+            String.format(
+                "%d:%02d",
+                minutes,
+                secs,
+            )
         }
     }
 }
