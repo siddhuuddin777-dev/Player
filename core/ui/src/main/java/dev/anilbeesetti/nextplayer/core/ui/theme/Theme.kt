@@ -243,8 +243,8 @@ private val highContrastDarkColorScheme = darkColorScheme(
 @Composable
 fun NextPlayerTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    highContrastDarkTheme: Boolean = false,
-    dynamicColor: Boolean = true,
+    highContrastDarkTheme: Boolean = true,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -291,7 +291,7 @@ fun NextPlayerTheme(
     MaterialTheme(
         colorScheme = colorScheme,
         typography = Typography,
-        motionScheme = MotionScheme.expressive(),
+        motionScheme = MotionScheme.standard(),
         content = content,
     )
 }

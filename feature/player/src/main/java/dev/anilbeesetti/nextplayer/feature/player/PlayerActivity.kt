@@ -296,6 +296,7 @@ class PlayerActivity : ComponentActivity() {
                     .collectAsStateWithLifecycle()
                 NextPlayerTheme(
                     darkTheme = true,
+                    highContrastDarkTheme = preferences.useHighContrastDarkTheme,
                     dynamicColor = preferences.useDynamicColors,
                 ) {
                     MediaPlayerScreen(

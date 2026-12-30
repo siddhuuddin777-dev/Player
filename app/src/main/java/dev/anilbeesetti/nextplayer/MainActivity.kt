@@ -518,7 +518,7 @@ fun NavigationLayout(
  */
 @Composable
 fun shouldUseDarkTheme(state: MainActivityUiState): Boolean = when (state) {
-    MainActivityUiState.Loading -> isSystemInDarkTheme()
+    MainActivityUiState.Loading -> true
 
     is MainActivityUiState.Success -> when (state.preferences.themeConfig) {
         ThemeConfig.SYSTEM -> isSystemInDarkTheme()
@@ -529,7 +529,7 @@ fun shouldUseDarkTheme(state: MainActivityUiState): Boolean = when (state) {
 
 @Composable
 fun shouldUseHighContrastDarkTheme(state: MainActivityUiState): Boolean = when (state) {
-    MainActivityUiState.Loading -> false
+    MainActivityUiState.Loading -> true
     is MainActivityUiState.Success -> state.preferences.useHighContrastDarkTheme
 }
 

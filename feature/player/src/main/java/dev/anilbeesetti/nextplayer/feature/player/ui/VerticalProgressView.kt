@@ -49,7 +49,7 @@ internal fun VerticalProgressView(
         to = 200,
     ) value: Int,
     maxValue: Int = NORMAL_MAX_PERCENTAGE,
-    boostColor: Color = Color(color = 0xFFFC6E6E),
+    boostColor: Color = Color(color = 0xFFFF2A3C),
 ) {
     val normalizedValue = value.coerceIn(
         minimumValue = 0,

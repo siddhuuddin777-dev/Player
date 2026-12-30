@@ -77,13 +77,19 @@ android {
 
             isEnable = !isBuildingBundle
             reset()
-            include(
-                "armeabi-v7a",
-                "arm64-v8a",
-                "x86",
-                "x86_64",
-            )
-            isUniversalApk = true
+            val abiFilter = providers.gradleProperty("abiFilter").orNull
+            if (abiFilter != null) {
+                include(abiFilter)
+                isUniversalApk = false
+            } else {
+                include(
+                    "armeabi-v7a",
+                    "arm64-v8a",
+                    "x86",
+                    "x86_64",
+                )
+                isUniversalApk = true
+            }
         }
     }
 

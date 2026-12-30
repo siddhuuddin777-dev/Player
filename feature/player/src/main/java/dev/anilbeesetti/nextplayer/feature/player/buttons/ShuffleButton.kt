@@ -2,6 +2,8 @@ package dev.anilbeesetti.nextplayer.feature.player.buttons
 
 import androidx.annotation.OptIn
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.painter.Painter
@@ -30,6 +32,11 @@ fun ShuffleButton(modifier: Modifier = Modifier, player: Player?) {
         Icon(
             painter = shuffleModeIconPainter(state.shuffleOn),
             contentDescription = shuffleContentDescription(state.shuffleOn),
+            tint = if (state.shuffleOn) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                LocalContentColor.current
+            },
         )
     }
 }

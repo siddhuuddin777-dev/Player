@@ -968,8 +968,8 @@ private fun PlaybackHeaderActions(
     val innerCorner by animateDpAsState(
         if (showDevice) 50.dp else 6.dp,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessLow,
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
         ),
         label = "playback_output_corner",
     )
@@ -1006,8 +1006,8 @@ private fun PlaybackHeaderActions(
                 contentColor = if (enabled) colors.contentColor else colors.disabledContentColor,
                 modifier = Modifier.tvFocusRing(outputShape).animateContentSize(
                     animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioMediumBouncy,
-                        stiffness = Spring.StiffnessLow,
+                        dampingRatio = Spring.DampingRatioNoBouncy,
+                        stiffness = Spring.StiffnessMedium,
                     ),
                 ).height(42.dp).widthIn(
                     min = 50.dp,
